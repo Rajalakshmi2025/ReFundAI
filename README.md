@@ -1,4 +1,3 @@
-
 # 📦 ReFundAI – E-Commerce Return & Refund Decision Agent
 
 **Smart Returns. Trusted Decisions.**
@@ -14,10 +13,9 @@
 **Observability:** Langfuse  
 
 **GitHub Repository:** https://github.com/Rajalakshmi2025/ReFundAI  
-**Demo Video:** Add your Google Drive video link here  
+**Demo Video:** Add your Google Drive video link here
 
 ---
-
 
 ## 1. Problem Statement
 
@@ -109,11 +107,13 @@ The policy verification tool is particularly important because refund eligibilit
 ReFundAI separates language understanding from business decision-making.
 
 **LLM responsibility**
+
 - Understands the customer's free-text return explanation.
 - Helps interpret different ways of describing a problem.
 - Supports the response-generation process.
 
 **Python policy engine responsibility**
+
 - Checks order information.
 - Evaluates return eligibility.
 - Applies business rules.
@@ -281,6 +281,7 @@ An actual application test was also performed:
 `Please refund ORD1001, wrong size`
 
 **Observed result:**
+
 - Extracted order ID: ORD-1001
 - Decision: APPROVED
 - Ticket created successfully
@@ -444,7 +445,7 @@ Observability is important when building AI agents. Langfuse helps inspect execu
 
 ## 14. Limitations and Future Improvements
 
-Current limitations:
+### Current Limitations
 
 - The project uses sample order data rather than a live e-commerce database.
 - The policy engine follows the configured sample business rules.
@@ -452,7 +453,7 @@ Current limitations:
 - Human escalation is represented through the application's decision and ticket-recording workflow, not a full external human-support platform.
 - The current evaluation validates deterministic decisions and database state; it does not establish production-level reliability.
 
-Possible future improvements:
+### Possible Future Improvements
 
 - Integrate a real e-commerce order management system.
 - Add authentication and customer accounts.
@@ -463,15 +464,25 @@ Possible future improvements:
 
 ## 15. Screenshots and Evidence
 
-Project evidence is available in the `docs/` folder.
+Project evidence is displayed below.
 
-| Evidence | Location |
-|---|---|
-| Customer interface | `docs/evidence/Front end.png` |
-| Evaluation results | `docs/evidence/evaluation_15_of_15.png` |
-| Langfuse traces | `docs/langfuse_traces/langfuse_trace.png` |
+### 15.1 Customer Interface
 
-These screenshots demonstrate the customer interface, evaluation output, and agent observability.
+The Streamlit interface allows customers to submit return requests and view the decision, explanation, and case reference.
+
+![ReFundAI Customer Interface](docs/evidence/Front%20end.png)
+
+### 15.2 Evaluation Results
+
+The deterministic evaluation achieved 15/15 correct decisions and 15/15 correct database states.
+
+![ReFundAI Evaluation Results](docs/evidence/evaluation_15_of_15.png)
+
+### 15.3 Langfuse Observability
+
+Langfuse traces provide visibility into agent execution and decision-related activity.
+
+![ReFundAI Langfuse Trace](docs/langfuse_traces/langfuse_trace.png)
 
 ## 16. Submission Checklist
 
