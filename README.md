@@ -1,400 +1,504 @@
 # 📦 ReFundAI – E-Commerce Return & Refund Decision Agent
 
-<p align="center">
-
 **Smart Returns. Trusted Decisions.**
 
-An AI-powered return and refund decision agent built with LangGraph, MCP, Ollama, SQLite, Streamlit and Langfuse.
+Track: Agent Projects – E-Commerce Return & Refund Decision Agent  
+Orchestration Pattern: Gatekeeper / Policy-Routing Graph  
+Framework: LangGraph  
+LLM: Qwen3:4B through Ollama  
+Database: SQLite  
+Tool Integration: SQLite MCP + Custom FastMCP Server  
+Observability: Langfuse  
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python)
-![LangGraph](https://img.shields.io/badge/LangGraph-Gatekeeper-1C3C3C)
-![Ollama](https://img.shields.io/badge/Ollama-Qwen3%3A4b-black?logo=ollama)
-![MCP](https://img.shields.io/badge/MCP-SQLite%20%2B%20FastMCP-purple)
-![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit)
-![Langfuse](https://img.shields.io/badge/Langfuse-Observability-blue)
-![Evaluation](https://img.shields.io/badge/Evaluation-15%2F15%20%7C%20100%25-success)
-
-</p>
+**GitHub Repository:** https://github.com/Rajalakshmi2025/ReFundAI  
+**Live Demo:** Add your deployed Streamlit URL here  
+**Demo Video:** Add your Google Drive video link here  
 
 ---
 
-## 1. Project Overview
+## 1. Problem Statement
 
-**Project:** ReFundAI  
-**Track:** Agent Projects  
-**Topic:** E-Commerce Return & Refund Decision Agent  
-**Orchestration Pattern:** Gatekeeper / Policy-Routing Graph  
-**LLM:** Ollama – `qwen3:4b`  
-**Database:** SQLite  
-**Agent Framework:** LangGraph  
-**Tool Integration:** SQLite MCP Server and Custom FastMCP Server  
-**User Interface:** Streamlit  
-**Observability:** Langfuse  
+Online stores receive many return and refund requests every day. Some requests are straightforward, while others require additional verification.
 
-ReFundAI is an intelligent return and refund decision agent that automates the initial review of customer return requests.
+Manually reviewing every request can be time-consuming. Automatically approving every request can also create financial risks.
 
-It retrieves order information, interprets customer messages, checks predefined return policies and generates one of two outcomes:
-
-- **APPROVED:** The request satisfies the automatic approval rules.
-- **ESCALATED:** The request requires human review.
-
-The most important design principle is that **the LLM does not make the final refund decision**. A deterministic Python policy engine acts as the gatekeeper.
-
-## 2. Problem Statement
-
-E-commerce businesses receive numerous return and refund requests every day.
-
-Manually checking every request can be time-consuming. Automatically approving every request using an LLM can also be risky because refund decisions involve money, order status and business policies.
-
-ReFundAI addresses this problem through a controlled AI-agent workflow.
+ReFundAI is an AI-powered return and refund decision agent that helps automate this process.
 
 The system:
 
-1. Extracts the order ID and customer request.
-2. Retrieves order information from the SQLite database.
-3. Verifies the request against deterministic return policies.
-4. Routes the request to automatic approval or human escalation.
-5. Records the decision in the database and generates a customer-facing response.
+- Extracts the order ID and understands the customer's request.
+- Retrieves order information from a SQLite database.
+- Checks the request against predefined return policies.
+- Automatically approves eligible requests.
+- Escalates uncertain or ineligible requests for human review.
+- Records the final decision in the database.
+- Tracks the workflow through Langfuse.
 
-This approach combines natural-language understanding with predictable, rule-based decision-making.
+**Important design principle:** The LLM helps understand customer messages, but deterministic Python policy logic controls the final decision. The system does not let the LLM independently approve refunds.
 
-## 3. System Architecture
+## 2. How It Works
 
-### Gatekeeper / Policy-Routing Graph
+### Architecture
 
 ```mermaid
 flowchart TD
-    A([Customer Request]) --> B[Extract Order ID and Reason]
-    B --> C[Lookup Order]
-    C --> D[SQLite MCP Server]
-    D --> E[Verify Return Policy]
-    E --> F[FastMCP Policy Tool]
-    F --> G{Eligible?}
-    G -->|Yes| H[Auto Approve]
-    G -->|No| I[Human Escalation]
-    H --> J[Log Ticket Decision]
-    I --> J
+    A[Customer Return Request] --> B[Extract Order ID and Reason]
+    B --> C[SQLite MCP: read_query]
+    C --> D[Retrieve Order Details]
+    D --> E[FastMCP: verify_return_policy]
+    E --> F{Policy Decision}
+    F -->|Eligible| G[Auto Approve]
+    F -->|Needs Review| H[Human Escalation]
+    G --> I[FastMCP: log_ticket_decision]
+    H --> I
+    I --> J[Update Database]
     J --> K[Generate Customer Response]
-    K --> L([END])
-
-    style G fill:#6A11CB,color:#fff
-    style H fill:#168B55,color:#fff
-    style I fill:#D99A20,color:#fff
+    K --> L[End]
+    B -.-> M[Langfuse Tracing]
+    E -.-> M
+    I -.-> M
 ```
 
 ### Workflow Explanation
 
-**1. Extract**
+| Step | Component | Responsibility |
+|---|---|---|
+| 1 | Extract | Identifies the order ID and customer request |
+| 2 | Lookup | Retrieves order information through SQLite MCP |
+| 3 | Verify | Checks return eligibility using deterministic policy rules |
+| 4 | Route | Selects automatic approval or human escalation |
+| 5 | Log | Records the decision and updates the database |
+| 6 | Respond | Generates the final customer-facing response |
 
-- Identifies the order ID from the customer's message.
-- Uses Qwen3:4b to interpret and summarise the return reason.
-- Uses a regular expression to identify valid order IDs.
+### Orchestration Pattern: Gatekeeper / Policy-Routing Graph
 
-**2. Lookup**
+The LangGraph workflow follows a controlled sequence:
 
-- Retrieves order information from SQLite.
-- Uses the official SQLite MCP server's `read_query` tool.
-- Fetches relevant order details for policy verification.
+`extract → lookup → verify → auto_approve / human_escalate → respond`
 
-**3. Verify**
+The graph uses conditional routing.
 
-- Calls the custom FastMCP tool `verify_return_policy`.
-- Applies deterministic Python rules.
-- Produces an eligibility result and an explanation.
+- **Auto Approval:** Used when the order satisfies the return policy.
+- **Human Escalation:** Used when the request does not satisfy the policy or requires further review.
 
-**4. Route**
+This makes the workflow predictable, traceable, and easier to evaluate.
 
-- If eligible, the graph selects `auto_approve`.
-- Otherwise, it selects `human_escalate`.
-- The decision is made through Python routing logic, not an LLM-generated decision.
+## 3. MCP Tool Integration
 
-**5. Respond**
-
-- Records the decision through `log_ticket_decision`.
-- Generates a customer-facing response.
-- Uses a fallback response if LLM response generation fails.
-
-## 4. MCP Tools
-
-ReFundAI uses three tools, within the four-tool project limit.
+The project integrates three tools using MCP.
 
 | Tool | Server | Purpose |
 |---|---|---|
-| `read_query` | SQLite MCP | Retrieves order information |
-| `verify_return_policy` | Custom FastMCP | Checks return eligibility |
-| `log_ticket_decision` | Custom FastMCP | Records the decision and updates order status |
+| `read_query` | Official SQLite MCP server | Retrieves order information |
+| `verify_return_policy` | Custom FastMCP server | Performs deterministic policy verification |
+| `log_ticket_decision` | Custom FastMCP server | Records the decision and updates the order status |
 
 ### Why MCP?
 
-Model Context Protocol provides a standard way for the agent application to communicate with external tools and services.
+Model Context Protocol provides a standard way for the agent to communicate with external tools.
 
-In ReFundAI, MCP connects the LangGraph workflow to the order database and custom policy functions.
+Instead of putting every operation inside the LLM, ReFundAI uses dedicated tools for database access, policy verification, and decision logging.
 
-## 5. Return Policy Engine
+The policy verification tool is particularly important because refund eligibility is determined by fixed application logic rather than an unpredictable LLM response.
 
-The policy engine is implemented in `src/agent/policy.py`.
+## 4. Decision-Making Logic
 
-It uses deterministic Python logic instead of relying on an LLM to decide whether a refund is eligible.
+ReFundAI separates language understanding from business decision-making.
 
-### Return Window Configuration
+**LLM responsibility**
+- Understands the customer's free-text return explanation.
+- Helps interpret different ways of describing a problem.
+- Supports the response-generation process.
 
-| Product Category | Return Window |
-|---|---:|
-| Fashion | 30 days |
-| Home | 15 days |
-| Electronics | 10 days |
-| Grocery | Non-returnable |
-| Digital | Non-returnable |
+**Python policy engine responsibility**
+- Checks order information.
+- Evaluates return eligibility.
+- Applies business rules.
+- Determines whether the request should be approved or escalated.
 
-### Automatic Approval Rules
+The final decision is controlled by deterministic policy logic.
 
-A request can be automatically approved only when:
+### Decision Routing
 
-1. The order exists.
-2. The order has been delivered.
-3. The order has not already been refunded.
-4. The product category is returnable.
-5. The request is within the applicable return window.
-6. The order amount does not exceed ₹10,000.
-
-Requests that fail these checks are escalated for human review.
-
-**Important:** The policy engine uses a fixed reference date of 1 December 2026 to make evaluation results reproducible. It is not a live production-date calculation.
-
-## 6. Technologies Used
-
-| Technology | Purpose |
+| Condition | System action |
 |---|---|
-| Python | Core application and policy logic |
-| LangGraph | Agent orchestration |
-| LangChain | LLM integration |
-| Ollama | Local model execution |
-| Qwen3:4b | Customer-message interpretation and response generation |
-| SQLite | Order and ticket database |
-| MCP | Tool integration |
-| FastMCP | Custom policy and ticket tools |
-| Streamlit | Customer-facing web interface |
-| Langfuse | Agent observability and tracing |
+| Request satisfies the return policy | Auto approve |
+| Request does not satisfy the policy | Human escalation |
+| Order cannot be verified | Human escalation |
+| Request needs additional review | Human escalation |
 
-## 7. Evaluation Results
+The system is designed to avoid unsafe automatic approvals.
 
-ReFundAI was tested using a dataset of **15 seeded order scenarios**.
+## 5. Customer Interface
+
+ReFundAI includes a Streamlit-based customer-facing interface.
+
+The interface allows customers to:
+
+1. Enter their order ID.
+2. Select a return reason.
+3. Provide additional information if needed.
+4. Submit their return request.
+5. View the decision and its explanation.
+
+### Decision Results
+
+**Approved**
+
+The customer receives an approval message explaining that the return request has been accepted.
+
+**Under Review**
+
+The customer receives a message indicating that the request requires further review.
+
+The interface displays the decision, reason, and case reference so the customer can understand the outcome.
+
+## 6. Database Integration
+
+SQLite is used to store order information and decision records.
+
+The database supports:
+
+- Order lookup.
+- Return-status tracking.
+- Ticket creation.
+- Decision logging.
+
+The SQLite MCP server provides the order lookup tool, while the custom FastMCP server handles policy verification and decision logging.
+
+This separation keeps database retrieval, policy evaluation, and decision recording as distinct responsibilities.
+
+## 7. Langfuse Observability
+
+Langfuse is integrated to monitor and inspect agent execution.
+
+Each request can be traced through the workflow, helping identify how the system processes a return request.
+
+The observability setup supports:
+
+- Session-based tracing.
+- Approval and escalation tags.
+- Workflow execution visibility.
+- Tool execution monitoring.
+- Inspection of inputs and outputs.
+
+### Why Langfuse?
+
+Langfuse makes it easier to understand what happens inside an agent.
+
+Instead of looking only at the final customer response, the developer can inspect the intermediate workflow steps and identify where a problem occurs.
+
+Screenshots of the Langfuse traces are included in:
+
+`docs/langfuse_traces/`
+
+## 8. Evaluation
+
+The project includes an evaluation dataset containing 15 sample order scenarios.
 
 The evaluation checks two important aspects:
 
-1. **Decision accuracy:** Whether the agent selects the expected approved or escalated decision.
-2. **Database state accuracy:** Whether the corresponding database state matches the expected result.
+1. **Decision Accuracy:** Whether the system selects the expected approval or escalation decision.
+2. **Database State Accuracy:** Whether the database records the expected decision correctly.
 
-### Evaluation Summary
-
-| Metric | Result |
-|---|---:|
-| Total Test Cases | 15 |
-| Correct Decisions | 15/15 |
-| Decision Accuracy | 100% |
-| Correct Database States | 15/15 |
-| Database State Accuracy | 100% |
-| Failed Cases | 0 |
-
-### Run Evaluation
+### Evaluation Command
 
 ```bash
 python -m eval.run_eval --no-llm --no-langfuse
 ```
 
-The above command runs the deterministic evaluation without invoking the LLM or Langfuse.
+### Evaluation Results
 
-### Evaluation Evidence
+| Metric | Result |
+|---|---:|
+| Total test cases | 15 |
+| Correct decisions | 15/15 |
+| Decision accuracy | 100% |
+| Correct database states | 15/15 |
+| Database state accuracy | 100% |
 
-Screenshots are available in `docs/evidence/`.
+<details>
+<summary>Evaluation interpretation</summary>
 
-- `evaluation_15_of_15.png` – Evaluation results.
-- `langfuse_trace.png` – Langfuse trace evidence.
+All 15 deterministic policy-evaluation cases passed.
 
-## 8. Observability – Langfuse
+This confirms that the tested policy decisions and corresponding database updates matched the expected results.
 
-Langfuse is integrated to monitor agent execution and inspect workflow traces.
+**Note:** This command runs the evaluation without LLM generation and without Langfuse. It validates the deterministic decision and database-state logic, not live LLM response quality.
 
-Each application request can be observed through its execution trace.
+</details>
 
-The integration records information associated with the agent run, including:
+The evaluation output is available in the terminal when the command is executed.
 
-- Agent execution and workflow steps.
-- LLM interactions.
-- MCP tool calls.
-- Session information.
-- Decision score (`approved` or `escalated`).
+## 9. Failure Case and Improvement
 
-Langfuse helps inspect the agent's behaviour and understand how a customer request moves through the workflow.
+During development, an issue was identified in order ID extraction.
 
-## 9. Running the Project
+### Original limitation
+
+The initial regular expression accepted only order IDs containing a hyphen:
+
+```python
+ORDER_ID_RE = re.compile(r"\bORD-\d{4}\b", re.IGNORECASE)
+```
+
+This did not support customer inputs such as:
+
+- `ORD1001`
+- `ORD 1001`
+
+### Fix implemented
+
+The extraction pattern was updated:
+
+```python
+ORDER_ID_RE = re.compile(r"\bORD[-\s]?(\d{4})\b", re.IGNORECASE)
+```
+
+The extracted ID is normalised into the standard database format:
+
+```python
+order_id = f"ORD-{match.group(1)}" if match else None
+```
+
+### Verification
+
+| Customer input | Normalised order ID |
+|---|---|
+| ORD-1001 | ORD-1001 |
+| ORD1001 | ORD-1001 |
+| ORD 1001 | ORD-1001 |
+
+All three extraction-format tests passed.
+
+An actual application test was also performed:
+
+**Input:**
+
+`Please refund ORD1001, wrong size`
+
+**Observed result:**
+- Extracted order ID: ORD-1001
+- Decision: APPROVED
+- Ticket created successfully
+- Policy result returned
+- Customer response generated
+
+This improvement makes the system more tolerant of different customer input formats.
+
+Detailed documentation: `eval/failure_case.md`
+
+## 10. Technology Stack
+
+| Technology | Usage |
+|---|---|
+| Python | Main programming language |
+| LangGraph | Agent orchestration |
+| Ollama | Local LLM execution |
+| Qwen3:4B | Language understanding and response generation |
+| SQLite | Order and ticket database |
+| MCP | Standardised tool communication |
+| FastMCP | Custom policy and logging tools |
+| Streamlit | Customer-facing interface |
+| Langfuse | Agent observability |
+| Git & GitHub | Version control and project hosting |
+
+## 11. Project Structure
+
+```text
+ReFundAI/
+│
+├── README.md
+├── requirements.txt
+├── .env.example
+├── .gitignore
+│
+├── data/
+│   └── seed_db.py
+│
+├── src/
+│   ├── app.py
+│   ├── web_app.py
+│   ├── config.py
+│   ├── prompts.py
+│   │
+│   └── agent/
+│       ├── graph.py
+│       ├── policy.py
+│       └── mcp_server.py
+│
+├── eval/
+│   ├── dataset.json
+│   ├── run_eval.py
+│   └── failure_case.md
+│
+└── docs/
+    ├── evidence/
+    │   ├── Front end.png
+    │   └── evaluation_15_of_15.png
+    │
+    └── langfuse_traces/
+        └── langfuse_trace.png
+```
+
+*The structure above highlights the main project files. Check the actual repository for any additional files.*
+
+## 12. Installation and Execution
 
 ### Prerequisites
 
-- Python 3.11 or later.
-- Ollama installed.
-- Qwen3:4b model downloaded.
-- Langfuse account and API credentials for tracing.
+- Python 3.11 or later
+- Git
+- Ollama
+- Qwen3:4B model
 
-### Step 1 – Clone the Repository
+### Step 1: Clone the repository
 
 ```bash
 git clone https://github.com/Rajalakshmi2025/ReFundAI.git
 cd ReFundAI
 ```
 
-### Step 2 – Download the Model
-
-```bash
-ollama pull qwen3:4b
-```
-
-### Step 3 – Create a Virtual Environment
+### Step 2: Create a virtual environment
 
 ```bash
 python -m venv .venv
 ```
 
-Activate it in Windows PowerShell:
+Activate it on Windows Git Bash:
 
-```powershell
-.venv\Scripts\Activate.ps1
+```bash
+source .venv/Scripts/activate
 ```
 
-### Step 4 – Install Dependencies
+### Step 3: Install dependencies
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-### Step 5 – Configure Environment Variables
-
-Create a `.env` file using the example:
-
-```powershell
-copy .env.example .env
-```
-
-Configure the required Ollama and Langfuse settings in `.env`.
-
-**Never upload your `.env` file or API keys to GitHub.**
-
-### Step 6 – Initialize the Database
+### Step 4: Download the model
 
 ```bash
-python data/seed_db.py
+ollama pull qwen3:4b
 ```
 
-### Step 7 – Run the Streamlit Application
+### Step 5: Configure environment variables
+
+Copy the example environment file:
+
+```bash
+cp .env.example .env
+```
+
+Add your local Ollama and Langfuse configuration to `.env`.
+
+**Important:** Never upload `.env` or private API keys to GitHub.
+
+### Step 6: Initialise the database
+
+Run the database setup command documented in the project:
+
+```bash
+python -m data.seed_db
+```
+
+### Step 7: Run the application
 
 ```bash
 python -m streamlit run src/web_app.py
 ```
 
-Open the local application:
+Open the local Streamlit URL displayed in the terminal.
 
-`http://localhost:8501`
+*Use the actual database initialisation command from your repository if the seed script is located elsewhere.*
 
-For additional Windows setup instructions, refer to `SETUP.md`.
+## 13. Design Decisions
 
-## 10. Project Structure
+### Why deterministic policy rules?
 
-```text
-ReFundAI/
-│
-├── data/
-│   ├── __init__.py
-│   ├── seed_db.py
-│   └── sample_queries.json
-│
-├── docs/
-│   ├── evidence/
-│   │   ├── evaluation_15_of_15.png
-│   │   └── langfuse_trace.png
-│   └── langfuse_traces/
-│
-├── eval/
-│   ├── __init__.py
-│   ├── dataset.json
-│   ├── run_eval.py
-│   └── failure_case.md
-│
-├── src/
-│   ├── agent/
-│   │   ├── __init__.py
-│   │   ├── graph.py
-│   │   ├── mcp_server.py
-│   │   └── policy.py
-│   │
-│   ├── __init__.py
-│   ├── app.py
-│   ├── web_app.py
-│   ├── config.py
-│   └── prompts.py
-│
-├── .env.example
-├── .gitignore
-├── README.md
-├── SETUP.md
-├── HOW_IT_WORKS.md
-└── requirements.txt
-```
+Refund decisions involve money and customer trust. A small language model can help interpret natural language, but it should not independently decide financial eligibility.
 
-## 11. Design Decisions
+Deterministic rules make decisions repeatable, testable, and explainable.
 
-### Why use deterministic policy rules?
+### Why LangGraph?
 
-Refund decisions involve money. An LLM can misunderstand dates, amounts or business rules. A deterministic policy engine makes the final eligibility check predictable and testable.
+LangGraph provides a structured workflow with defined nodes and conditional routing.
 
-### Why use LangGraph?
+This makes the agent easier to understand and control than an unrestricted tool-calling loop.
 
-LangGraph provides a structured workflow with clearly defined nodes and conditional routing. This makes the agent's execution easier to understand and control.
+### Why MCP?
 
-### Why use MCP?
+MCP separates the agent from the tools it uses. Database access, policy verification, and ticket logging can be managed through dedicated tool interfaces.
 
-MCP allows the agent to interact with the database and custom tools through a standard tool interface.
+### Why human escalation?
 
-### Why use Langfuse?
+Not every return request should be automatically approved. Escalation provides a safer path for uncertain or ineligible cases.
 
-Langfuse provides visibility into agent execution, helping with debugging, monitoring and evaluation.
+### Why Langfuse?
 
-## 12. Limitations and Future Improvements
+Observability is important when building AI agents. Langfuse helps inspect execution traces, tool interactions, and model behaviour.
 
-ReFundAI is a prototype built with sample order data.
+## 14. Limitations and Future Improvements
 
-Possible future improvements include:
+Current limitations:
 
-- Integration with a real e-commerce database.
-- A dedicated human-review dashboard.
-- Additional return-policy configurations.
-- More extensive automated unit and integration tests.
-- Enhanced order and customer validation.
-- Deployment as a publicly accessible application.
+- The project uses sample order data rather than a live e-commerce database.
+- The policy engine follows the configured sample business rules.
+- LLM generation can take time when running locally on CPU hardware.
+- Human escalation is represented through the application's decision and ticket-recording workflow, not a full external human-support platform.
+- The current evaluation validates deterministic decisions and database state; it does not establish production-level reliability.
 
-## 13. Demo Video
+Possible future improvements:
 
-**Project:** ReFundAI – E-Commerce Return & Refund Decision Agent
+- Integrate a real e-commerce order management system.
+- Add authentication and customer accounts.
+- Build a human-review dashboard.
+- Add automated tests for additional failure scenarios.
+- Improve response-generation latency.
+- Deploy the application for public access.
 
-**Demo Video Link:** Add the accessible Google Drive or video link after recording.
+## 15. Screenshots and Evidence
 
-The demonstration will cover:
+Project evidence is available in the `docs/` folder.
 
-1. Project overview and architecture.
-2. Streamlit customer interface.
-3. Automatic approval example.
-4. Human escalation example.
-5. Evaluation results.
-6. Langfuse execution trace.
+| Evidence | Location |
+|---|---|
+| Customer interface | `docs/evidence/Front end.png` |
+| Evaluation results | `docs/evidence/evaluation_15_of_15.png` |
+| Langfuse traces | `docs/langfuse_traces/langfuse_trace.png` |
 
-## 14. Repository
+These screenshots demonstrate the customer interface, evaluation output, and agent observability.
 
-**GitHub:** https://github.com/Rajalakshmi2025/ReFundAI
+## 16. Submission Checklist
+
+- [x] Project track and orchestration pattern identified.
+- [x] LangGraph gatekeeper workflow implemented.
+- [x] Qwen3:4B local model integration.
+- [x] SQLite database integration.
+- [x] Official SQLite MCP tool integration.
+- [x] Custom FastMCP server.
+- [x] Three MCP tools integrated.
+- [x] Deterministic return-policy verification.
+- [x] Automatic approval and human-escalation routing.
+- [x] Decision logging and database updates.
+- [x] Streamlit customer interface.
+- [x] Langfuse observability integration.
+- [x] 15-case deterministic evaluation.
+- [x] 15/15 decision accuracy.
+- [x] 15/15 database-state accuracy.
+- [x] Failure case documented.
+- [x] GitHub repository created.
+- [x] Screenshots and evidence added.
+- [ ] Demo video link added.
+- [ ] Final submission link and files verified.
 
 ---
 
-<p align="center">
+## Conclusion
 
-**ReFundAI – Smart Returns. Trusted Decisions.**  
-*An intelligent, policy-driven approach to e-commerce returns and refunds.*
+ReFundAI demonstrates how an AI agent can combine language understanding, structured workflows, external tools, deterministic business rules, and observability to solve a practical e-commerce problem.
 
-</p>
+The project focuses on building an agent that is not only capable of understanding customer requests but also makes controlled, explainable decisions.
+
+**Smart Returns. Trusted Decisions.**
