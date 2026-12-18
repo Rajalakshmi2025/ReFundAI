@@ -1,39 +1,134 @@
-# Failure -> Fix write-up (real, reproducible example)
+# \# Failure → Fix: Order ID Extraction
 
-## 1. The failure (BEFORE)
-Run the app and type:  `Please refund ORD1001, wrong size`   (customer forgot the dash)
+# 
 
-Result: `decision = ESCALATED`, policy reason: "No order id found in the message."
-But ORD-1001 is a perfectly valid, eligible order - it should have been APPROVED.
-Take a screenshot of the Langfuse trace (`docs/langfuse_traces/failure_before.png`): the `extract` step shows `order_id: None`.
+# \## 1. Original limitation
 
-**Root cause:** the order-id pattern in `src/agent/graph.py` only accepts `ORD-1234` (with a dash).
-Real customers type `ORD1001`, `ord 1001`, `ord-1001`.
+# 
 
-## 2. The fix
-In `src/agent/graph.py` replace the line
-```python
-ORDER_ID_RE = re.compile(r"\bORD-\d{4}\b", re.IGNORECASE)
-```
-with
-```python
-ORDER_ID_RE = re.compile(r"\bORD[-\s]?(\d{4})\b", re.IGNORECASE)
-```
-and in the `extract` function replace
-```python
-order_id = m.group(0).upper() if m else None
-```
-with
-```python
-order_id = f"ORD-{m.group(1)}" if m else None
-```
+# The initial order ID extraction pattern accepted only IDs containing a hyphen, such as `ORD-1001`.
 
-## 3. Prove it (AFTER)
-1. In `eval/dataset.json`, change the FIRST case's `"input"` to `"Please refund ORD1001, wrong size"`.
-   Run `python -m eval.run_eval` BEFORE the fix: ORD-1001 shows FAIL (escalated instead of approved).
-   Apply the fix, run it again: ORD-1001 shows PASS. Screenshot both result tables.
-2. Run the app again with the same message -> now `APPROVED`. Screenshot `failure_after.png`.
-3. Re-run `python -m eval.run_eval` and note the pass rate.
+# 
 
-## 4. What I learned (write 2-3 sentences in your own words)
-- ...
+# When a customer entered an order ID without the hyphen (`ORD1001`), the agent could not extract the ID. This caused the workflow to treat the request as an invalid order ID and escalate it.
+
+# 
+
+# \## 2. Root cause
+
+# 
+
+# The original regular expression was:
+
+# 
+
+# ```python
+
+# ORDER\_ID\_RE = re.compile(r"\\bORD-\\d{4}\\b", re.IGNORECASE)
+
+# ```
+
+# 
+
+# It only recognised the `ORD-1234` format.
+
+# 
+
+# \## 3. Fix implemented
+
+# 
+
+# The regular expression was updated to:
+
+# 
+
+# ```python
+
+# ORDER\_ID\_RE = re.compile(r"\\bORD\[-\\s]?(\\d{4})\\b", re.IGNORECASE)
+
+# ```
+
+# 
+
+# The extraction logic was also updated:
+
+# 
+
+# ```python
+
+# order\_id = f"ORD-{match.group(1)}" if match else None
+
+# ```
+
+# 
+
+# This supports three formats and normalises them into the standard database format.
+
+# 
+
+# \## 4. Verification
+
+# 
+
+# The updated extraction logic was tested with:
+
+# 
+
+# | Customer input | Normalised order ID |
+
+# |---|---|
+
+# | ORD-1001 | ORD-1001 |
+
+# | ORD1001 | ORD-1001 |
+
+# | ORD 1001 | ORD-1001 |
+
+# 
+
+# All three extraction tests passed.
+
+# 
+
+# \### Actual application test
+
+# 
+
+# \*\*Input:\*\*
+
+# 
+
+# `Please refund ORD1001, wrong size`
+
+# 
+
+# \*\*Observed result:\*\*
+
+# 
+
+# \- Extracted order ID: ORD-1001
+
+# \- Decision: APPROVED
+
+# \- Ticket ID: #1
+
+# \- Policy result: Within 30-day window (11 days) and under the amount limit.
+
+# \- Langfuse: ON
+
+# 
+
+# The application successfully processed the request without requiring the customer to enter a hyphen.
+
+# 
+
+# \*Note: The successful after-fix test was reproduced in the application. The original failure is documented from the original regex limitation; a separate before-fix application run was not captured.\*
+
+# 
+
+# \## 5. What I learned
+
+# 
+
+# I learned that small input-format differences can prevent an otherwise valid request from being processed correctly. Normalising user input before database lookup makes the system more robust and improves the customer experience. I also learned the importance of testing edge cases and documenting actual results.
+
