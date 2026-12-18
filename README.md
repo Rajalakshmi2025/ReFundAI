@@ -1,20 +1,23 @@
+
 # 📦 ReFundAI – E-Commerce Return & Refund Decision Agent
 
 **Smart Returns. Trusted Decisions.**
 
-Track: Agent Projects – E-Commerce Return & Refund Decision Agent  
-Orchestration Pattern: Gatekeeper / Policy-Routing Graph  
-Framework: LangGraph  
-LLM: Qwen3:4B through Ollama  
-Database: SQLite  
-Tool Integration: SQLite MCP + Custom FastMCP Server  
-Observability: Langfuse  
+**Selected Track:** Agent  
+**Topic:** E-Commerce Return & Refund Decision Agent  
+**Orchestration Pattern:** Gatekeeper / Policy-Routing Graph  
+**Framework:** LangGraph  
+**LLM:** Ollama `qwen3:4b`  
+**Recursion Limit:** `6`  
+**Database:** SQLite  
+**Tool Integration:** SQLite MCP + Custom FastMCP Server  
+**Observability:** Langfuse  
 
 **GitHub Repository:** https://github.com/Rajalakshmi2025/ReFundAI  
-**Live Demo:** Add your deployed Streamlit URL here  
 **Demo Video:** Add your Google Drive video link here  
 
 ---
+
 
 ## 1. Problem Statement
 
